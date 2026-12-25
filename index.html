@@ -133,10 +133,11 @@ h1{font:26px/1 Bungee,sans-serif;margin:0;color:#fff;text-shadow:0 3px 0 var(--r
 .emos button.on{background:var(--red);box-shadow:0 0 0 2px var(--red)}
 .row2{display:flex;gap:8px;align-items:center}.row2 .fld{flex:1}.row2 .go{width:auto;flex:none;padding:13px 18px;margin:0}
 .or{text-align:center;opacity:.5;font-size:13px;margin:10px 0 4px}
-.bigcode{font:46px/1 Bungee,sans-serif;letter-spacing:8px;text-align:center;color:var(--ink);background:#efe1bf;border-radius:16px;padding:14px 0;margin:4px 0 6px}
+.bigcode{font:40px/1 Bungee,sans-serif;letter-spacing:8px;text-align:center;color:var(--ink);background:#efe1bf;border-radius:16px;padding:10px 0;margin:4px 0 6px}
 .plist{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px}
 .plist li{display:flex;align-items:center;gap:10px;background:#efe1bf;border-radius:12px;padding:8px 12px;font-weight:600}
 .plist li .e{font-size:22px}.plist li .r{margin-left:auto;font:15px Bungee,sans-serif}
+.plist.two{grid-template-columns:1fr 1fr}.plist.two li{padding:6px 8px;font-size:14px;gap:6px}.plist.tight{gap:4px}.plist.tight li{padding:3px 10px;font-size:14px}.plist.tight li .e,.plist.tight li .md{font-size:17px}.plist.tight li .r{font-size:13px}
 .plist li.me{box-shadow:inset 0 0 0 2px var(--red)}
 .plist li .md{font-size:20px;width:24px;text-align:center}
 .note{font-size:13px;opacity:.65;text-align:center;margin:4px 0}
@@ -498,8 +499,9 @@ async function joinRoom(){
   await enterRoom(code);
 }
 async function enterRoom(code){
-  const{error}=await sb.from('rf_xogadores').upsert({id:me.id,sala:code,nome:me.nome,emoji:me.emoji},{onConflict:'sala,id',ignoreDuplicates:true});
-  if(error){$('err').textContent=L().errCode;return}
+  const{data:already}=await sb.from('rf_xogadores').select('id').eq('sala',code).eq('id',me.id).maybeSingle();
+  if(!already){const{error}=await sb.from('rf_xogadores').upsert({id:me.id,sala:code,nome:me.nome,emoji:me.emoji},{onConflict:'sala,id',ignoreDuplicates:true});
+    if(error){$('err').textContent=L().errCode;return}}
   G={mode:'online',phase:'lobby',room:code,players:[],host:null};
   lobbyTick();poll=setInterval(lobbyTick,2000);
 }
@@ -515,7 +517,7 @@ async function lobbyTick(){
 }
 function drawLobby(){
   const t=L(),host=G.sala&&G.sala.host===me.id,n=G.players.length;
-  card(`<h2>${t.online}</h2><p>${t.share}</p><div class="bigcode">${esc(G.room)}</div><ul class="plist">${G.players.map(p=>`<li class="${p.id===me.id?'me':''}"><span class="e">${esc(p.emoji)}</span>${esc(p.nome)}${G.sala&&p.id===G.sala.host?'<span class="r">★</span>':''}</li>`).join('')}</ul>${host?`<button class="go" data-a="begin" ${n<2?'disabled':''}>${t.startG}</button>${n<2?`<div class="note">${t.need2}</div>`:''}`:`<div class="note">${t.wait}</div>`}<button class="go alt" data-a="menu">${t.menu}</button>`);
+  card(`<h2>${t.online}</h2><p>${t.share}</p><div class="bigcode">${esc(G.room)}</div><ul class="plist${n>3?' two':''}">${G.players.map(p=>`<li class="${p.id===me.id?'me':''}"><span class="e">${esc(p.emoji)}</span>${esc(p.nome)}${G.sala&&p.id===G.sala.host?'<span class="r">★</span>':''}</li>`).join('')}</ul>${host?`<button class="go" data-a="begin" ${n<2?'disabled':''}>${t.startG}</button>${n<2?`<div class="note">${t.need2}</div>`:''}`:`<div class="note">${t.wait}</div>`}<button class="go alt" data-a="menu">${t.menu}</button>`);
 }
 async function beginRoom(){await sb.from('rf_salas').update({estado:'trampa'}).eq('codigo',G.room).eq('estado','espera');lobbyTick()}
 function startOnlineBuild(){
@@ -535,7 +537,7 @@ async function waitTick(){
   if(G.phase!=='wait')return;
   let traps;try{await fetchRoom();traps=(await sb.from('rf_trampas').select('*').eq('sala',G.room)).data||[]}catch(e){return}
   const have=new Set(traps.map(x=>x.autor));
-  const tl=$('tl');if(tl)tl.innerHTML=G.players.map(p=>`<li style="background:rgba(255,255,255,.12);color:var(--cream)"><span class="e">${esc(p.emoji)}</span>${esc(p.nome)}<span class="r">${have.has(p.id)?'✔':'…'}</span></li>`).join('');
+  const tl=$('tl');if(tl){tl.className='plist'+(G.players.length>5?' two':'');tl.style.maxWidth=G.players.length>5?'360px':'300px'}if(tl)tl.innerHTML=G.players.map(p=>`<li style="background:rgba(255,255,255,.12);color:var(--cream)"><span class="e">${esc(p.emoji)}</span>${esc(p.nome)}<span class="r">${have.has(p.id)?'✔':'…'}</span></li>`).join('');
   const all=G.players.every(p=>have.has(p.id)),late=now()>new Date(G.sala.fin_trampa).getTime()+15000;
   if(!all&&!late)return;
   clearInterval(poll);poll=null;
@@ -570,7 +572,7 @@ async function showRanking(note){
     const hard=[...tn].map(a=>{const rs=res.filter(r=>r.autor===a);return{a,avg:rs.length?sum(rs.map(r=>r.tempo))/rs.length:0}}).sort((x,y)=>y.avg-x.avg)[0];
     const hp=hard&&hard.avg?G.players.find(p=>p.id===hard.a):null;
     if(G.phase!=='end')return;
-    card(`<h2>${t.rank}</h2>${note?`<p>${esc(note)}</p>`:''}<ul class="plist">${rows.map((r,k)=>{const fin=r.n>=r.need;return`<li class="${r.p.id===me.id?'me':''}"><span class="md">${fin&&k<3?med[k]:''}</span><span class="e">${esc(r.p.emoji)}</span>${esc(r.p.nome)}<span class="r">${fin?fmt(r.tot):fill(t.playing,{a:r.n,b:r.need})}</span></li>`}).join('')}</ul>${hp?`<p>💣 ${t.hardest}: <b>${esc(hp.emoji)} ${esc(hp.nome)}</b> (${fmt(hard.avg)})</p>`:''}<button class="go alt" data-a="menu">${t.menu}</button>`);
+    card(`<h2>${t.rank}</h2>${note?`<p>${esc(note)}</p>`:''}<ul class="plist${rows.length>5?' tight':''}">${rows.map((r,k)=>{const fin=r.n>=r.need;return`<li class="${r.p.id===me.id?'me':''}"><span class="md">${fin&&k<3?med[k]:''}</span><span class="e">${esc(r.p.emoji)}</span>${esc(r.p.nome)}<span class="r">${fin?fmt(r.tot):fill(t.playing,{a:r.n,b:r.need})}</span></li>`}).join('')}</ul>${hp?`<p>💣 ${t.hardest}: <b>${esc(hp.emoji)} ${esc(hp.nome)}</b> (${fmt(hard.avg)})</p>`:''}<button class="go alt" data-a="menu">${t.menu}</button>`);
   };
   await draw();if(poll)clearInterval(poll);poll=setInterval(draw,3000);
 }
