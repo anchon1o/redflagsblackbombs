@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Red Flags</title>
+<link rel="icon" href="redflagsblackbombs.png">
 <meta name="claude:search" content="Red Flags is a multiplayer minesweeper trap game for phones. Each player plants 15 bombs and red-flag stickers to build a fair but nasty minefield, then everyone races against the clock to clear the traps the others built; stepping on a bomb adds a time penalty. Online rooms with a code, a mode against the machine, an animated tutorial and a ranking, with cartoon grass and waving red flags, in Galician, Spanish, Catalan and Basque.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
@@ -397,6 +398,7 @@ function startLevel(field){
   const s=startCell(G.rival);if(s>=0)openCells([s]);
   setBanner();renderBar();paint();
   tick=setInterval(drawSolve,200);drawSolve();
+  setTimeout(()=>{if(G.phase==='solve'&&G.rival===field)checkDone()},400); // a trap the start area clears entirely ends at once
 }
 function solveTime(){return Date.now()-G.sol.t0+G.sol.booms*PEN+G.sol.extra}
 function drawSolve(){
@@ -579,8 +581,10 @@ async function showRanking(note){
 function leaveRoomQuiet(){/* rooms simply expire; nothing to clean up */}
 
 // ---------- overlay ----------
-function card(html,kind){$('card').className=kind==='bare'?'':kind==='menu'?'card menu':'card';$('card').innerHTML=html;$('ov').classList.add('on')}
-function closeCard(){$('ov').classList.remove('on');clearInterval(tutT)}
+let lastCard='';
+// redraw only when something changed: polling rebuilt the buttons every 2-3 s and swallowed taps
+function card(html,kind){const key=(kind||'')+html;if($('ov').classList.contains('on')&&key===lastCard)return;lastCard=key;$('card').className=kind==='bare'?'':kind==='menu'?'card menu':'card';$('card').innerHTML=html;$('ov').classList.add('on')}
+function closeCard(){$('ov').classList.remove('on');lastCard='';clearInterval(tutT)}
 $('ov').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]'),a=b?.dataset.a;
   if(!a){if(e.target.id==='ov'&&G.phase==='solve')closeCard();return}
